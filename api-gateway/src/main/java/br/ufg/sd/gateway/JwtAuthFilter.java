@@ -27,7 +27,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/pedidos");
+        String uri = request.getRequestURI();
+        return !uri.startsWith("/pedidos") && !uri.startsWith("/cotacoes");
     }
 
     @Override

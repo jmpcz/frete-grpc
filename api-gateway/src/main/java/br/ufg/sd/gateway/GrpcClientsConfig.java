@@ -2,6 +2,7 @@ package br.ufg.sd.gateway;
 
 import br.ufg.sd.frete.v1.CotacaoFreteGrpc;
 import br.ufg.sd.pedidos.v1.PedidosGrpc;
+import io.grpc.ClientInterceptors;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,11 +25,11 @@ public class GrpcClientsConfig {
 
     @Bean
     CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub(@Qualifier("freteChannel") ManagedChannel canal) {
-        return CotacaoFreteGrpc.newBlockingStub(canal);
+        return CotacaoFreteGrpc.newBlockingStub(ClientInterceptors.intercept(canal, new RequestIdClientInterceptor()));
     }
 
     @Bean
     PedidosGrpc.PedidosBlockingStub pedidosStub(@Qualifier("pedidosChannel") ManagedChannel canal) {
-        return PedidosGrpc.newBlockingStub(canal);
+        return PedidosGrpc.newBlockingStub(ClientInterceptors.intercept(canal, new RequestIdClientInterceptor()));
     }
 }

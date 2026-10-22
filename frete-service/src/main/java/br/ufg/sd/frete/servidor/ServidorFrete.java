@@ -1,5 +1,6 @@
 package br.ufg.sd.frete.servidor;
 
+import br.ufg.sd.grpc.GrpcTracing;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.protobuf.services.ProtoReflectionService;
@@ -25,6 +26,7 @@ public class ServidorFrete {
                 .addService(new CotacaoFreteImpl(atrasoMs))
                 // Reflection permite testar o servico com grpcurl sem ter o .proto em maos.
                 .addService(ProtoReflectionService.newInstance())
+                .intercept(GrpcTracing.serverLogger("frete"))
                 .build()
                 .start();
 

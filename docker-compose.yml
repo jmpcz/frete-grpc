@@ -1,0 +1,58 @@
+# Sobe a stack completa localmente (com PostgreSQL real): docker compose up --build
+# Frontend: http://localhost:5500  | Gateway: http://localhost:8080
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frete:
+    build:
+      context: .
+      dockerfile: Dockerfile.servidor
+
+  pedidos:
+    build:
+      context: .
+      dockerfile: Dockerfile.pedidos
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/postgres
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.gateway
+    environment:
+      FRETE_ALVO: frete:50051
+      PEDIDOS_ALVO: pedidos:50052
+    ports:
+      - "8080:8080"
+    depends_on:
+      - frete
+      - pedidos
+
+  frontend:
+    image: nginx:alpine
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "5500:80"
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:

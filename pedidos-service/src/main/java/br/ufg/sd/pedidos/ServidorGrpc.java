@@ -1,5 +1,6 @@
 package br.ufg.sd.pedidos;
 
+import br.ufg.sd.grpc.GrpcTracing;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.protobuf.services.ProtoReflectionService;
@@ -31,6 +32,7 @@ public class ServidorGrpc implements ApplicationRunner {
         Server servidor = ServerBuilder.forPort(porta)
                 .addService(servico)
                 .addService(ProtoReflectionService.newInstance())
+                .intercept(GrpcTracing.serverLogger("pedidos"))
                 .build()
                 .start();
 

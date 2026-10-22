@@ -8,8 +8,9 @@ option java_package = "br.ufg.sd.pedidos.v1";
 option java_outer_classname = "PedidosProto";
 
 service Pedidos {
-  rpc Salvar (SalvarPedidoRequest) returns (PedidoResponse);
-  rpc Listar (ListarPedidosRequest) returns (ListaPedidos);
+  rpc Salvar          (SalvarPedidoRequest)    returns (PedidoResponse);
+  rpc Listar          (ListarPedidosRequest)   returns (ListaPedidos);
+  rpc AtualizarStatus (AtualizarStatusRequest) returns (PedidoResponse);
 }
 
 message SalvarPedidoRequest {
@@ -19,6 +20,12 @@ message SalvarPedidoRequest {
   string cep_destino          = 4;  // 8 digitos
   string modalidade           = 5;
   int64  valor_frete_centavos = 6;  // cotacao devolvida pelo frete-service
+  int32  prazo_dias_uteis     = 7;
+}
+
+message AtualizarStatusRequest {
+  string id          = 1;
+  string novo_status = 2;
 }
 
 message PedidoResponse {
@@ -31,6 +38,7 @@ message PedidoResponse {
   int64  valor_frete_centavos = 7;
   string status               = 8;
   string criado_em            = 9;  // instante ISO-8601
+  int32  prazo_dias_uteis     = 10;
 }
 
 message ListarPedidosRequest {}

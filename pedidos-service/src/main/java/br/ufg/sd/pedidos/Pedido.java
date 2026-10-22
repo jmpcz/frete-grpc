@@ -36,6 +36,9 @@ public class Pedido {
     @Column(name = "valor_frete_centavos", nullable = false)
     private long valorFreteCentavos;
 
+    @Column(name = "prazo_dias_uteis", nullable = false)
+    private int prazoDiasUteis;
+
     @Column(nullable = false)
     private String status;
 
@@ -46,15 +49,20 @@ public class Pedido {
     }
 
     public Pedido(String item, int quantidade, String cepOrigem, String cepDestino,
-                  String modalidade, long valorFreteCentavos) {
+                  String modalidade, long valorFreteCentavos, int prazoDiasUteis) {
         this.item = item;
         this.quantidade = quantidade;
         this.cepOrigem = cepOrigem;
         this.cepDestino = cepDestino;
         this.modalidade = modalidade;
         this.valorFreteCentavos = valorFreteCentavos;
+        this.prazoDiasUteis = prazoDiasUteis;
         this.status = "CRIADO";
         this.criadoEm = Instant.now();
+    }
+
+    public void mudarStatus(String novoStatus) {
+        this.status = novoStatus;
     }
 
     public UUID getId() {
@@ -83,6 +91,10 @@ public class Pedido {
 
     public long getValorFreteCentavos() {
         return valorFreteCentavos;
+    }
+
+    public int getPrazoDiasUteis() {
+        return prazoDiasUteis;
     }
 
     public String getStatus() {

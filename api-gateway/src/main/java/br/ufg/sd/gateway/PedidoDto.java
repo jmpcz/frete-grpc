@@ -10,6 +10,7 @@ public record PedidoDto(
         String cepDestino,
         String modalidade,
         long valorFreteCentavos,
+        int prazoDiasUteis,
         String status,
         String criadoEm) {
 
@@ -17,6 +18,6 @@ public record PedidoDto(
         return new PedidoDto(
                 p.getId(), p.getItem(), p.getQuantidade(),
                 p.getCepOrigem(), p.getCepDestino(), p.getModalidade(),
-                p.getValorFreteCentavos(), p.getStatus(), p.getCriadoEm());
+                p.getValorFreteCentavos(), p.getPrazoDiasUteis(), p.getStatus(), p.getCriadoEm());
     }
 }

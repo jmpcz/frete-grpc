@@ -29,6 +29,7 @@ public class ApiExceptionHandler {
         Status.Code codigo = e.getStatus().getCode();
         HttpStatus http = switch (codigo) {
             case INVALID_ARGUMENT -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case UNAVAILABLE, DEADLINE_EXCEEDED -> HttpStatus.SERVICE_UNAVAILABLE;
             default -> HttpStatus.BAD_GATEWAY;
         };
