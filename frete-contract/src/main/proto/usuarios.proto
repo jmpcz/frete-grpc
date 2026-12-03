@@ -1,0 +1,39 @@
+// Contrato gRPC do usuarios-service (autenticacao/cadastro).
+// O api-gateway e CLIENTE deste servico: valida login chamando Autenticar.
+syntax = "proto3";
+
+package logistica.usuarios.v1;
+
+option java_multiple_files = true;
+option java_package = "br.ufg.sd.usuarios.v1";
+option java_outer_classname = "UsuariosProto";
+
+service Usuarios {
+  rpc Registrar  (RegistrarRequest)  returns (UsuarioResponse);
+  rpc Autenticar (AutenticarRequest) returns (UsuarioResponse);
+  rpc Buscar     (BuscarRequest)     returns (UsuarioResponse);
+}
+
+message RegistrarRequest {
+  string email = 1;
+  string senha = 2;
+  string nome  = 3;
+  string role  = 4;  // ADMIN ou USER (vazio = USER)
+}
+
+message AutenticarRequest {
+  string email = 1;
+  string senha = 2;
+}
+
+message BuscarRequest {
+  string email = 1;
+}
+
+message UsuarioResponse {
+  string id        = 1;
+  string email     = 2;
+  string nome      = 3;
+  string role      = 4;
+  string criado_em = 5;  // instante ISO-8601
+}

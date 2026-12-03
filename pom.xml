@@ -15,6 +15,7 @@
     <module>frete-service</module>
     <module>checkout-service</module>
     <module>pedidos-service</module>
+    <module>usuarios-service</module>
     <module>api-gateway</module>
   </modules>
 
@@ -54,6 +55,12 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
           <version>3.2.5</version>
+          <configuration>
+            <!-- Byte Buddy (Mockito) ainda nao suporta oficialmente a JVM Java 25 -->
+            <systemPropertyVariables>
+              <net.bytebuddy.experimental>true</net.bytebuddy.experimental>
+            </systemPropertyVariables>
+          </configuration>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>

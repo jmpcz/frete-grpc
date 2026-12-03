@@ -1,6 +1,8 @@
 package br.ufg.sd.gateway;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -9,8 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
-
-import io.jsonwebtoken.security.Keys;
 
 @Service
 public class JwtService {
@@ -24,22 +24,27 @@ public class JwtService {
         this.expiracaoMinutos = expiracaoMinutos;
     }
 
-    public String gerar(String usuario) {
+    public String gerar(String email, String role) {
         Instant agora = Instant.now();
         return Jwts.builder()
-                .subject(usuario)
+                .subject(email)
+                .claim("role", role)
                 .issuedAt(Date.from(agora))
                 .expiration(Date.from(agora.plus(expiracaoMinutos, ChronoUnit.MINUTES)))
                 .signWith(chave)
                 .compact();
     }
 
-    public String validarEObterUsuario(String token) {
-        return Jwts.parser()
+    /** Valida a assinatura/expiracao e devolve email + role. Lanca JwtException se invalido. */
+    public Sessao validar(String token) {
+        Claims c = Jwts.parser()
                 .verifyWith(chave)
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+        return new Sessao(c.getSubject(), c.get("role", String.class));
+    }
+
+    public record Sessao(String email, String role) {
     }
 }

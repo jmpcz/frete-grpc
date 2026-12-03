@@ -1,15 +1,13 @@
 package br.ufg.sd.gateway;
 
-import br.ufg.sd.frete.v1.CotacaoFreteGrpc;
-import br.ufg.sd.frete.v1.CotacaoRequest;
-import br.ufg.sd.frete.v1.CotacaoResponse;
-import br.ufg.sd.frete.v1.Modalidade;
-import br.ufg.sd.frete.v1.Pacote;
 import br.ufg.sd.pedidos.v1.AtualizarStatusRequest;
+import br.ufg.sd.pedidos.v1.CriarPedidoRequest;
+import br.ufg.sd.pedidos.v1.ListaPedidos;
 import br.ufg.sd.pedidos.v1.ListarPedidosRequest;
 import br.ufg.sd.pedidos.v1.PedidoResponse;
 import br.ufg.sd.pedidos.v1.PedidosGrpc;
-import br.ufg.sd.pedidos.v1.SalvarPedidoRequest;
+import br.ufg.sd.pedidos.v1.ResumoRequest;
+import br.ufg.sd.pedidos.v1.ResumoResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,74 +20,68 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/pedidos")
 public class PedidoController {
 
-    private static final long DEADLINE_MS = 5000;
+    private static final long DEADLINE_MS = 6000;
 
-    private final CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub;
     private final PedidosGrpc.PedidosBlockingStub pedidosStub;
 
-    public PedidoController(CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub,
-                            PedidosGrpc.PedidosBlockingStub pedidosStub) {
-        this.freteStub = freteStub;
+    public PedidoController(PedidosGrpc.PedidosBlockingStub pedidosStub) {
         this.pedidosStub = pedidosStub;
     }
 
     @PostMapping
     public ResponseEntity<PedidoCriado> criar(@Valid @RequestBody PedidoRequest req) {
-        CotacaoResponse cotacao = freteStub
-                .withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
-                .cotar(montarCotacao(req));
-
+        // O pedidos-service cota o frete (gRPC -> frete-service) e grava, numa unica chamada.
         PedidoResponse salvo = pedidosStub
                 .withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
-                .salvar(SalvarPedidoRequest.newBuilder()
+                .criar(CriarPedidoRequest.newBuilder()
                         .setItem(req.item())
                         .setQuantidade(req.quantidade())
                         .setCepOrigem(req.cepOrigem())
                         .setCepDestino(req.cepDestino())
                         .setModalidade(req.modalidade())
-                        .setValorFreteCentavos(cotacao.getValorTotalCentavos())
-                        .setPrazoDiasUteis(cotacao.getPrazoDiasUteis())
+                        .setPesoGramas(req.pesoGramas())
+                        .setComprimentoCm(req.comprimentoCm())
+                        .setLarguraCm(req.larguraCm())
+                        .setAlturaCm(req.alturaCm())
+                        .setValorDeclaradoCentavos(req.valorDeclaradoCentavos() == null ? 0 : req.valorDeclaradoCentavos())
                         .build());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(new PedidoCriado(
                 salvo.getId(), salvo.getStatus(),
-                cotacao.getValorTotalCentavos(), cotacao.getPrazoDiasUteis(),
+                salvo.getValorFreteCentavos(), salvo.getPrazoDiasUteis(),
                 "Pedido criado com sucesso"));
     }
 
     @GetMapping
-    public List<PedidoDto> listar(@RequestParam(name = "status", required = false) String status) {
-        Stream<PedidoResponse> pedidos = pedidosStub
+    public PaginaDto<PedidoDto> listar(
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size) {
+        ListaPedidos lista = pedidosStub
                 .withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
-                .listar(ListarPedidosRequest.getDefaultInstance())
-                .getPedidosList().stream();
-        if (status != null && !status.isBlank()) {
-            pedidos = pedidos.filter(p -> p.getStatus().equalsIgnoreCase(status));
-        }
-        return pedidos.map(PedidoDto::de).toList();
+                .listar(ListarPedidosRequest.newBuilder()
+                        .setStatus(status == null ? "" : status)
+                        .setPage(page)
+                        .setSize(size)
+                        .build());
+        return new PaginaDto<>(
+                lista.getPedidosList().stream().map(PedidoDto::de).toList(),
+                lista.getTotal(), lista.getPage(), lista.getSize());
     }
 
     @GetMapping("/resumo")
     public ResumoDto resumo() {
-        List<PedidoResponse> pedidos = pedidosStub
+        // Agregacao vem pronta do banco (pedidos-service), nao e calculada aqui.
+        ResumoResponse r = pedidosStub
                 .withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
-                .listar(ListarPedidosRequest.getDefaultInstance())
-                .getPedidosList();
-        long totalFrete = pedidos.stream().mapToLong(PedidoResponse::getValorFreteCentavos).sum();
-        Map<String, Long> porStatus = pedidos.stream()
-                .collect(Collectors.groupingBy(PedidoResponse::getStatus, Collectors.counting()));
-        return new ResumoDto(pedidos.size(), totalFrete, porStatus);
+                .resumo(ResumoRequest.getDefaultInstance());
+        return new ResumoDto(r.getTotalPedidos(), r.getTotalFreteCentavos(), r.getPorStatusMap());
     }
 
     @PatchMapping("/{id}/status")
@@ -101,22 +93,5 @@ public class PedidoController {
                         .setNovoStatus(req.status())
                         .build());
         return PedidoDto.de(atualizado);
-    }
-
-    private static CotacaoRequest montarCotacao(PedidoRequest req) {
-        long valorDeclarado = req.valorDeclaradoCentavos() == null ? 0 : req.valorDeclaradoCentavos();
-        return CotacaoRequest.newBuilder()
-                .setCotacaoId(UUID.randomUUID().toString().substring(0, 8))
-                .setPacote(Pacote.newBuilder()
-                        .setPesoGramas(req.pesoGramas())
-                        .setComprimentoCm(req.comprimentoCm())
-                        .setLarguraCm(req.larguraCm())
-                        .setAlturaCm(req.alturaCm())
-                        .setValorDeclaradoCentavos(valorDeclarado)
-                        .build())
-                .setCepOrigem(req.cepOrigem())
-                .setCepDestino(req.cepDestino())
-                .setModalidade(Modalidade.valueOf(req.modalidade()))
-                .build();
     }
 }

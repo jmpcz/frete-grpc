@@ -1,8 +1,9 @@
 package br.ufg.sd.gateway;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public record LoginRequest(
-        @NotBlank String usuario,
+        @NotBlank @Email String email,
         @NotBlank String senha) {
 }

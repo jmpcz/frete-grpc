@@ -2,6 +2,7 @@ package br.ufg.sd.gateway;
 
 import br.ufg.sd.frete.v1.CotacaoFreteGrpc;
 import br.ufg.sd.pedidos.v1.PedidosGrpc;
+import br.ufg.sd.usuarios.v1.UsuariosGrpc;
 import io.grpc.ClientInterceptors;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -23,6 +24,11 @@ public class GrpcClientsConfig {
         return ManagedChannelBuilder.forTarget(alvo).usePlaintext().build();
     }
 
+    @Bean(destroyMethod = "shutdownNow")
+    ManagedChannel usuariosChannel(@Value("${gateway.usuarios.alvo}") String alvo) {
+        return ManagedChannelBuilder.forTarget(alvo).usePlaintext().build();
+    }
+
     @Bean
     CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub(@Qualifier("freteChannel") ManagedChannel canal) {
         return CotacaoFreteGrpc.newBlockingStub(ClientInterceptors.intercept(canal, new RequestIdClientInterceptor()));
@@ -31,5 +37,10 @@ public class GrpcClientsConfig {
     @Bean
     PedidosGrpc.PedidosBlockingStub pedidosStub(@Qualifier("pedidosChannel") ManagedChannel canal) {
         return PedidosGrpc.newBlockingStub(ClientInterceptors.intercept(canal, new RequestIdClientInterceptor()));
+    }
+
+    @Bean
+    UsuariosGrpc.UsuariosBlockingStub usuariosStub(@Qualifier("usuariosChannel") ManagedChannel canal) {
+        return UsuariosGrpc.newBlockingStub(ClientInterceptors.intercept(canal, new RequestIdClientInterceptor()));
     }
 }

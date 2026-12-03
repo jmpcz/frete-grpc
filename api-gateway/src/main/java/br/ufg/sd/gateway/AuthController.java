@@ -1,7 +1,6 @@
 package br.ufg.sd.gateway;
 
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,23 +15,24 @@ import java.util.Map;
 public class AuthController {
 
     private final JwtService jwtService;
-    private final String usuario;
-    private final String senha;
+    private final UsuarioClient usuarioClient;
 
-    public AuthController(JwtService jwtService,
-                          @Value("${gateway.auth.usuario}") String usuario,
-                          @Value("${gateway.auth.senha}") String senha) {
+    public AuthController(JwtService jwtService, UsuarioClient usuarioClient) {
         this.jwtService = jwtService;
-        this.usuario = usuario;
-        this.senha = senha;
+        this.usuarioClient = usuarioClient;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req) {
-        if (usuario.equals(req.usuario()) && senha.equals(req.senha())) {
-            return ResponseEntity.ok(new TokenResponse(jwtService.gerar(req.usuario())));
-        }
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(Map.of("mensagem", "Credenciais invalidas"));
+    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest req) {
+        // Autenticacao delegada ao usuarios-service (gRPC); erro UNAUTHENTICATED vira 401 no handler.
+        UsuarioClient.Usuario u = usuarioClient.autenticar(req.email(), req.senha());
+        return ResponseEntity.ok(new TokenResponse(jwtService.gerar(u.email(), u.role())));
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest req) {
+        UsuarioClient.Usuario u = usuarioClient.registrar(req.email(), req.senha(), req.nome(), req.role());
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "id", u.id(), "email", u.email(), "role", u.role()));
     }
 }

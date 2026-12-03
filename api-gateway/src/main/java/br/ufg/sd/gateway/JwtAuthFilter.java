@@ -19,6 +19,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private static final String PREFIXO = "Bearer ";
 
+    public static final String ATTR_EMAIL = "usuarioEmail";
+    public static final String ATTR_ROLE = "usuarioRole";
+
     private final JwtService jwtService;
 
     public JwtAuthFilter(JwtService jwtService) {
@@ -46,7 +49,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         try {
-            jwtService.validarEObterUsuario(header.substring(PREFIXO.length()));
+            JwtService.Sessao sessao = jwtService.validar(header.substring(PREFIXO.length()));
+            request.setAttribute(ATTR_EMAIL, sessao.email());
+            request.setAttribute(ATTR_ROLE, sessao.role());
             chain.doFilter(request, response);
         } catch (JwtException e) {
             negar(response);
