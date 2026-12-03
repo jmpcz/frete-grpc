@@ -5,10 +5,10 @@ Projeto `sd-2026-jm` · região `us-central1`. Preencher com a saída de
 
 | Serviço          | Protocolo        | URL HTTPS |
 |------------------|------------------|-----------|
-| api-gateway      | REST (HTTP/1.1)  | _preencher_ |
-| frete-service    | gRPC (HTTP/2)    | _preencher_ |
-| pedidos-service  | gRPC (HTTP/2)    | _preencher_ |
-| usuarios-service | gRPC (HTTP/2)    | _preencher_ |
+| api-gateway      | REST (HTTP/1.1)  | https://api-gateway-ze7k26p6lq-uc.a.run.app |
+| frete-service    | gRPC (HTTP/2)    | https://frete-service-ze7k26p6lq-uc.a.run.app |
+| pedidos-service  | gRPC (HTTP/2)    | https://pedidos-service-ze7k26p6lq-uc.a.run.app |
+| usuarios-service | gRPC (HTTP/2)    | https://usuarios-service-ze7k26p6lq-uc.a.run.app |
 
 Banco: Cloud SQL `sd-postgres-jm` (PostgreSQL 16), bancos `db_pedidos` e `db_usuarios`.
 Segredos no Secret Manager: `JWT_SEGREDO`, `DB_PASSWORD`.
