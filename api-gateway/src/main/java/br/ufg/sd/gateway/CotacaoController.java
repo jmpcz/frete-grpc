@@ -14,7 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @RestController
-@RequestMapping("/cotacoes")
+@RequestMapping("/api/v1/cotacoes")
 public class CotacaoController {
 
     private static final long DEADLINE_MS = 5000;
