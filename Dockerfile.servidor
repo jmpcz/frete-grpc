@@ -6,6 +6,7 @@ COPY frete-contract/pom.xml frete-contract/
 COPY frete-service/pom.xml frete-service/
 COPY checkout-service/pom.xml checkout-service/
 COPY pedidos-service/pom.xml pedidos-service/
+COPY usuarios-service/pom.xml usuarios-service/
 COPY api-gateway/pom.xml api-gateway/
 COPY frete-contract/src frete-contract/src
 COPY frete-service/src frete-service/src

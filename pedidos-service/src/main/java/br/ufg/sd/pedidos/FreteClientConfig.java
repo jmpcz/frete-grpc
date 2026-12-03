@@ -12,8 +12,13 @@ import org.springframework.context.annotation.Configuration;
 public class FreteClientConfig {
 
     @Bean(destroyMethod = "shutdownNow")
-    ManagedChannel freteChannel(@Value("${pedidos.frete.alvo}") String alvo) {
-        return ManagedChannelBuilder.forTarget(alvo).usePlaintext().build();
+    ManagedChannel freteChannel(@Value("${pedidos.frete.alvo}") String alvo,
+                                @Value("${pedidos.frete.tls:false}") boolean tls) {
+        ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(alvo);
+        if (!tls) {
+            builder.usePlaintext();
+        }
+        return builder.build();
     }
 
     @Bean

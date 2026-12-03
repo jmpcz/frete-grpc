@@ -14,19 +14,31 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class GrpcClientsConfig {
 
-    @Bean(destroyMethod = "shutdownNow")
-    ManagedChannel freteChannel(@Value("${gateway.frete.alvo}") String alvo) {
-        return ManagedChannelBuilder.forTarget(alvo).usePlaintext().build();
+    // Em plaintext (local) usa usePlaintext(); com TLS (Cloud Run) usa a seguranca padrao do canal.
+    private static ManagedChannel canal(String alvo, boolean tls) {
+        ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(alvo);
+        if (!tls) {
+            builder.usePlaintext();
+        }
+        return builder.build();
     }
 
     @Bean(destroyMethod = "shutdownNow")
-    ManagedChannel pedidosChannel(@Value("${gateway.pedidos.alvo}") String alvo) {
-        return ManagedChannelBuilder.forTarget(alvo).usePlaintext().build();
+    ManagedChannel freteChannel(@Value("${gateway.frete.alvo}") String alvo,
+                                @Value("${gateway.grpc.tls}") boolean tls) {
+        return canal(alvo, tls);
     }
 
     @Bean(destroyMethod = "shutdownNow")
-    ManagedChannel usuariosChannel(@Value("${gateway.usuarios.alvo}") String alvo) {
-        return ManagedChannelBuilder.forTarget(alvo).usePlaintext().build();
+    ManagedChannel pedidosChannel(@Value("${gateway.pedidos.alvo}") String alvo,
+                                  @Value("${gateway.grpc.tls}") boolean tls) {
+        return canal(alvo, tls);
+    }
+
+    @Bean(destroyMethod = "shutdownNow")
+    ManagedChannel usuariosChannel(@Value("${gateway.usuarios.alvo}") String alvo,
+                                   @Value("${gateway.grpc.tls}") boolean tls) {
+        return canal(alvo, tls);
     }
 
     @Bean

@@ -11,7 +11,7 @@ import java.util.logging.Logger;
  * Microsservico B - servidor gRPC.
  *
  * Variaveis de ambiente:
- *   PORTA          porta de escuta (padrao 50051)
+ *   PORT           porta de escuta (injetada pelo Cloud Run); cai em PORTA e depois 50051
  *   ATRASO_MS      atraso artificial por requisicao, para demonstrar deadline
  */
 public class ServidorFrete {
@@ -19,7 +19,9 @@ public class ServidorFrete {
     private static final Logger log = Logger.getLogger(ServidorFrete.class.getName());
 
     public static void main(String[] args) throws Exception {
-        int porta = Integer.parseInt(System.getenv().getOrDefault("PORTA", "50051"));
+        String portaEnv = System.getenv().getOrDefault("PORT",
+                System.getenv().getOrDefault("PORTA", "50051"));
+        int porta = Integer.parseInt(portaEnv);
         long atrasoMs = Long.parseLong(System.getenv().getOrDefault("ATRASO_MS", "0"));
 
         Server servidor = ServerBuilder.forPort(porta)

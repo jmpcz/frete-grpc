@@ -1,0 +1,16 @@
+# Build do SPA (Vite). O endereco do gateway e assado em tempo de build.
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+ARG VITE_GATEWAY_URL=""
+ENV VITE_GATEWAY_URL=$VITE_GATEWAY_URL
+RUN npm run build
+
+# Runtime: nginx servindo o estatico na porta do Cloud Run ($PORT).
+FROM nginx:alpine
+# A imagem do nginx aplica envsubst nos templates; ${PORT} vira a porta real.
+ENV PORT=8080
+COPY frontend/nginx.default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /app/dist /usr/share/nginx/html
