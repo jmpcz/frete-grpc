@@ -14,9 +14,13 @@ import br.ufg.sd.pedidos.v1.PedidoResponse;
 import br.ufg.sd.pedidos.v1.PedidosGrpc;
 import br.ufg.sd.pedidos.v1.ResumoRequest;
 import br.ufg.sd.pedidos.v1.ResumoResponse;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.retry.Retry;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,13 +33,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 @Service
 public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
 
     private static final Logger log = Logger.getLogger(PedidoGrpcService.class.getName());
-    private static final long FRETE_DEADLINE_MS = 5000;
+    // Contingencia quando o frete-service esta fora: tarifa simples por kg, prazo conservador.
+    private static final long ESTIMADO_BASE_CENTAVOS = 2000;
+    private static final long ESTIMADO_POR_KG_CENTAVOS = 500;
+    private static final int ESTIMADO_PRAZO_DIAS = 10;
 
     private static final Map<String, List<String>> TRANSICOES = Map.of(
             "CRIADO", List.of("ENVIADO", "CANCELADO"),
@@ -45,33 +53,44 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
 
     private final PedidoRepository repositorio;
     private final CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub;
+    private final Retry retry;
+    private final CircuitBreaker circuitBreaker;
+    private final long freteTimeoutMs;
+    private final boolean fallbackHabilitado;
 
     public PedidoGrpcService(PedidoRepository repositorio,
-                             CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub) {
+                             CotacaoFreteGrpc.CotacaoFreteBlockingStub freteStub,
+                             Retry freteRetry,
+                             CircuitBreaker freteCircuitBreaker,
+                             @Value("${resiliencia.timeout-ms:1500}") long freteTimeoutMs,
+                             @Value("${resiliencia.fallback.habilitado:true}") boolean fallbackHabilitado) {
         this.repositorio = repositorio;
         this.freteStub = freteStub;
+        this.retry = freteRetry;
+        this.circuitBreaker = freteCircuitBreaker;
+        this.freteTimeoutMs = freteTimeoutMs;
+        this.fallbackHabilitado = fallbackHabilitado;
     }
 
     @Override
     @Transactional
     public void criar(CriarPedidoRequest req, StreamObserver<PedidoResponse> observer) {
         try {
-            // Chamada gRPC entre microsservicos: pedidos-service -> frete-service.
-            CotacaoResponse cotacao = freteStub
-                    .withDeadlineAfter(FRETE_DEADLINE_MS, TimeUnit.MILLISECONDS)
-                    .cotar(CotacaoRequest.newBuilder()
-                            .setCotacaoId(UUID.randomUUID().toString().substring(0, 8))
-                            .setPacote(Pacote.newBuilder()
-                                    .setPesoGramas(req.getPesoGramas())
-                                    .setComprimentoCm(req.getComprimentoCm())
-                                    .setLarguraCm(req.getLarguraCm())
-                                    .setAlturaCm(req.getAlturaCm())
-                                    .setValorDeclaradoCentavos(req.getValorDeclaradoCentavos())
-                                    .build())
-                            .setCepOrigem(req.getCepOrigem())
-                            .setCepDestino(req.getCepDestino())
-                            .setModalidade(Modalidade.valueOf(req.getModalidade()))
-                            .build());
+            CotacaoRequest cotacaoReq = CotacaoRequest.newBuilder()
+                    .setCotacaoId(UUID.randomUUID().toString().substring(0, 8))
+                    .setPacote(Pacote.newBuilder()
+                            .setPesoGramas(req.getPesoGramas())
+                            .setComprimentoCm(req.getComprimentoCm())
+                            .setLarguraCm(req.getLarguraCm())
+                            .setAlturaCm(req.getAlturaCm())
+                            .setValorDeclaradoCentavos(req.getValorDeclaradoCentavos())
+                            .build())
+                    .setCepOrigem(req.getCepOrigem())
+                    .setCepDestino(req.getCepDestino())
+                    .setModalidade(Modalidade.valueOf(req.getModalidade()))
+                    .build();
+
+            CotacaoResponse cotacao = cotarComResiliencia(cotacaoReq);
 
             Pedido salvo = repositorio.save(new Pedido(
                     req.getItem(), req.getQuantidade(), req.getDestinatario(),
@@ -94,6 +113,44 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
             log.severe("Erro interno ao criar pedido: " + e);
             observer.onError(Status.INTERNAL.withDescription("Falha ao criar o pedido").asRuntimeException());
         }
+    }
+
+    /**
+     * Chamada gRPC entre microsservicos (pedidos -> frete) protegida por timeout por tentativa,
+     * circuit breaker e retry. O retry fica por fora para que cada tentativa conte no circuito.
+     */
+    private CotacaoResponse cotarComResiliencia(CotacaoRequest req) {
+        Supplier<CotacaoResponse> chamada = () -> freteStub
+                .withDeadlineAfter(freteTimeoutMs, TimeUnit.MILLISECONDS)
+                .cotar(req);
+        Supplier<CotacaoResponse> protegida =
+                Retry.decorateSupplier(retry, CircuitBreaker.decorateSupplier(circuitBreaker, chamada));
+        try {
+            return protegida.get();
+        } catch (CallNotPermittedException e) {
+            if (!fallbackHabilitado) {
+                throw Status.UNAVAILABLE.withDescription("frete-service indisponivel (circuito aberto)")
+                        .withCause(e).asRuntimeException();
+            }
+            log.warning("[FALLBACK] circuito do frete ABERTO, usando cotacao estimada");
+            return cotacaoEstimada(req.getPacote().getPesoGramas());
+        } catch (StatusRuntimeException e) {
+            if (!fallbackHabilitado || !ResilienciaConfig.falhaTransitoria(e)) {
+                throw e;
+            }
+            log.warning("[FALLBACK] frete-service indisponivel apos as tentativas (" + e.getStatus().getCode()
+                    + "), usando cotacao estimada");
+            return cotacaoEstimada(req.getPacote().getPesoGramas());
+        }
+    }
+
+    static CotacaoResponse cotacaoEstimada(long pesoGramas) {
+        long kg = Math.max(1, (pesoGramas + 999) / 1000);
+        return CotacaoResponse.newBuilder()
+                .setValorTotalCentavos(ESTIMADO_BASE_CENTAVOS + kg * ESTIMADO_POR_KG_CENTAVOS)
+                .setPrazoDiasUteis(ESTIMADO_PRAZO_DIAS)
+                .setVersaoTabela("ESTIMADA-CONTINGENCIA")
+                .build();
     }
 
     @Override
