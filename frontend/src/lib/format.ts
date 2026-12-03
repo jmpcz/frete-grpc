@@ -9,6 +9,12 @@ export const dataBr = (iso: string) => {
   }
 }
 
+// Data (yyyy-MM-dd) sem deslocamento de fuso.
+export const dataCurta = (iso: string) => {
+  const [y, m, d] = (iso || "").split("-")
+  return y && m && d ? `${d}/${m}/${y}` : iso
+}
+
 export const MODALIDADE: Record<string, string> = {
   ECONOMICO: "Econômico",
   EXPRESSO: "Expresso",

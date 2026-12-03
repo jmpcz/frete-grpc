@@ -9,9 +9,12 @@ option java_package = "br.ufg.sd.usuarios.v1";
 option java_outer_classname = "UsuariosProto";
 
 service Usuarios {
-  rpc Registrar  (RegistrarRequest)  returns (UsuarioResponse);
-  rpc Autenticar (AutenticarRequest) returns (UsuarioResponse);
-  rpc Buscar     (BuscarRequest)     returns (UsuarioResponse);
+  rpc Registrar      (RegistrarRequest)      returns (UsuarioResponse);
+  rpc Autenticar     (AutenticarRequest)     returns (UsuarioResponse);
+  rpc Buscar         (BuscarRequest)         returns (UsuarioResponse);
+  rpc TrocarSenha    (TrocarSenhaRequest)    returns (UsuarioResponse);
+  rpc SolicitarReset (SolicitarResetRequest) returns (ResetTokenResponse);
+  rpc RedefinirSenha (RedefinirSenhaRequest) returns (UsuarioResponse);
 }
 
 message RegistrarRequest {
@@ -28,6 +31,25 @@ message AutenticarRequest {
 
 message BuscarRequest {
   string email = 1;
+}
+
+message TrocarSenhaRequest {
+  string email        = 1;
+  string senha_atual  = 2;
+  string nova_senha   = 3;
+}
+
+message SolicitarResetRequest {
+  string email = 1;
+}
+
+message ResetTokenResponse {
+  string token = 1;  // em producao seria enviado por e-mail; aqui e devolvido (demo)
+}
+
+message RedefinirSenhaRequest {
+  string token      = 1;
+  string nova_senha = 2;
 }
 
 message UsuarioResponse {

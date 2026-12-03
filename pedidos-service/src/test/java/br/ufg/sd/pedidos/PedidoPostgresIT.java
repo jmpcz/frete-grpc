@@ -36,8 +36,8 @@ class PedidoPostgresIT {
 
     @Test
     void migracaoEConsultasFuncionamNoPostgresReal() {
-        repositorio.save(new Pedido("notebook", 2, "74000000", "01000000", "EXPRESSO", 1500, 4));
-        repositorio.save(new Pedido("mouse", 1, "74000000", "69000000", "ECONOMICO", 800, 12));
+        repositorio.save(new Pedido("notebook", 2, "Maria", "74000000", "01000000", "EXPRESSO", 1500, 4));
+        repositorio.save(new Pedido("mouse", 1, "Joao", "74000000", "69000000", "ECONOMICO", 800, 12));
 
         assertEquals(2, repositorio.count());
         assertEquals(2300, repositorio.somaFrete());

@@ -16,9 +16,11 @@ export function useApi() {
   return {
     cotar: (d: DadosPacote) => wrap(api.cotar(d, token)),
     criarPedido: (d: DadosPedido) => wrap(api.criarPedido(d, token)),
-    listarPedidos: (q: { status?: string; page: number; size: number }) =>
-      wrap(api.listarPedidos(token, q)),
+    listarPedidos: (f: { status?: string; q?: string; page: number; size: number }) =>
+      wrap(api.listarPedidos(token, f)),
     resumo: () => wrap(api.resumo(token)),
     mudarStatus: (id: string, status: string) => wrap(api.mudarStatus(id, status, token)),
+    trocarSenha: (senhaAtual: string, novaSenha: string) =>
+      wrap(api.trocarSenha(senhaAtual, novaSenha, token)),
   }
 }

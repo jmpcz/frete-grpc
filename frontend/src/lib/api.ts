@@ -69,17 +69,26 @@ export interface Cotacao {
   composicao: Componente[]
 }
 
+export interface EventoRastreio {
+  status: string
+  em: string
+}
+
 export interface Pedido {
   id: string
+  codigoRastreio: string
   item: string
   quantidade: number
+  destinatario: string
   cepOrigem: string
   cepDestino: string
   modalidade: string
   valorFreteCentavos: number
   prazoDiasUteis: number
+  previsaoEntrega: string
   status: string
   criadoEm: string
+  eventos: EventoRastreio[]
 }
 
 export interface Pagina<T> {
@@ -109,6 +118,7 @@ export interface DadosPacote {
 export interface DadosPedido extends DadosPacote {
   item: string
   quantidade: number
+  destinatario?: string
 }
 
 export interface UsuarioCriado {
@@ -126,12 +136,28 @@ export const api = {
     request<Cotacao>("/api/v1/cotacoes", { method: "POST", body: dados, token }),
   criarPedido: (dados: DadosPedido, token: string) =>
     request<Pedido>("/api/v1/pedidos", { method: "POST", body: dados, token }),
-  listarPedidos: (token: string, q: { status?: string; page: number; size: number }) =>
+  listarPedidos: (token: string, f: { status?: string; q?: string; page: number; size: number }) =>
     request<Pagina<Pedido>>(
-      `/api/v1/pedidos?status=${encodeURIComponent(q.status ?? "")}&page=${q.page}&size=${q.size}`,
+      `/api/v1/pedidos?status=${encodeURIComponent(f.status ?? "")}&q=${encodeURIComponent(f.q ?? "")}&page=${f.page}&size=${f.size}`,
       { token },
     ),
   resumo: (token: string) => request<Resumo>("/api/v1/pedidos/resumo", { token }),
   mudarStatus: (id: string, status: string, token: string) =>
     request<Pedido>(`/api/v1/pedidos/${id}/status`, { method: "PATCH", body: { status }, token }),
+  trocarSenha: (senhaAtual: string, novaSenha: string, token: string) =>
+    request<{ mensagem: string }>("/api/v1/auth/trocar-senha", {
+      method: "POST",
+      body: { senhaAtual, novaSenha },
+      token,
+    }),
+  esqueciSenha: (email: string) =>
+    request<{ token: string; mensagem: string }>("/api/v1/auth/esqueci-senha", {
+      method: "POST",
+      body: { email },
+    }),
+  redefinirSenha: (token: string, novaSenha: string) =>
+    request<{ mensagem: string }>("/api/v1/auth/redefinir-senha", {
+      method: "POST",
+      body: { token, novaSenha },
+    }),
 }

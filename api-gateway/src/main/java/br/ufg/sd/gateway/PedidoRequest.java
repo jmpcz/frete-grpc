@@ -17,5 +17,6 @@ public record PedidoRequest(
         @NotNull @Positive Integer comprimentoCm,
         @NotNull @Positive Integer larguraCm,
         @NotNull @Positive Integer alturaCm,
-        @PositiveOrZero Long valorDeclaradoCentavos) {
+        @PositiveOrZero Long valorDeclaradoCentavos,
+        String destinatario) {
 }

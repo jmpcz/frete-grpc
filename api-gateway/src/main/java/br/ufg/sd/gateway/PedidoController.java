@@ -50,6 +50,7 @@ public class PedidoController {
                         .setLarguraCm(req.larguraCm())
                         .setAlturaCm(req.alturaCm())
                         .setValorDeclaradoCentavos(req.valorDeclaradoCentavos() == null ? 0 : req.valorDeclaradoCentavos())
+                        .setDestinatario(req.destinatario() == null ? "" : req.destinatario())
                         .build());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(new PedidoCriado(
@@ -61,12 +62,14 @@ public class PedidoController {
     @GetMapping
     public PaginaDto<PedidoDto> listar(
             @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
         ListaPedidos lista = pedidosStub
                 .withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
                 .listar(ListarPedidosRequest.newBuilder()
                         .setStatus(status == null ? "" : status)
+                        .setQ(q == null ? "" : q)
                         .setPage(page)
                         .setSize(size)
                         .build());

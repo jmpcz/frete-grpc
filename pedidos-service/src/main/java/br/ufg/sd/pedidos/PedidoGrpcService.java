@@ -7,6 +7,7 @@ import br.ufg.sd.frete.v1.Modalidade;
 import br.ufg.sd.frete.v1.Pacote;
 import br.ufg.sd.pedidos.v1.AtualizarStatusRequest;
 import br.ufg.sd.pedidos.v1.CriarPedidoRequest;
+import br.ufg.sd.pedidos.v1.Evento;
 import br.ufg.sd.pedidos.v1.ListaPedidos;
 import br.ufg.sd.pedidos.v1.ListarPedidosRequest;
 import br.ufg.sd.pedidos.v1.PedidoResponse;
@@ -21,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -51,6 +53,7 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
     }
 
     @Override
+    @Transactional
     public void criar(CriarPedidoRequest req, StreamObserver<PedidoResponse> observer) {
         try {
             // Chamada gRPC entre microsservicos: pedidos-service -> frete-service.
@@ -71,18 +74,17 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
                             .build());
 
             Pedido salvo = repositorio.save(new Pedido(
-                    req.getItem(), req.getQuantidade(),
+                    req.getItem(), req.getQuantidade(), req.getDestinatario(),
                     req.getCepOrigem(), req.getCepDestino(), req.getModalidade(),
                     cotacao.getValorTotalCentavos(), cotacao.getPrazoDiasUteis()));
 
-            log.info(String.format("Pedido criado: id=%s, item=%s, frete=%d centavos",
-                    salvo.getId(), salvo.getItem(), salvo.getValorFreteCentavos()));
+            log.info(String.format("Pedido criado: rastreio=%s, item=%s, frete=%d centavos",
+                    salvo.getCodigoRastreio(), salvo.getItem(), salvo.getValorFreteCentavos()));
 
             observer.onNext(paraResposta(salvo));
             observer.onCompleted();
 
         } catch (StatusRuntimeException e) {
-            // Propaga o erro do frete-service (ex.: INVALID_ARGUMENT, UNAVAILABLE) ja traduzido.
             log.warning("Falha ao cotar frete no criar pedido: " + e.getStatus());
             observer.onError(e);
         } catch (IllegalArgumentException e) {
@@ -95,14 +97,15 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public void listar(ListarPedidosRequest req, StreamObserver<ListaPedidos> observer) {
         int page = Math.max(req.getPage(), 0);
         int size = req.getSize() > 0 ? req.getSize() : 20;
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "criadoEm"));
 
-        Page<Pedido> resultado = (req.getStatus() == null || req.getStatus().isBlank())
-                ? repositorio.findAll(pageable)
-                : repositorio.findByStatus(req.getStatus().toUpperCase(), pageable);
+        String status = req.getStatus() == null ? "" : req.getStatus().toUpperCase();
+        String q = req.getQ() == null ? "" : req.getQ().trim();
+        Page<Pedido> resultado = repositorio.buscar(status, q, pageable);
 
         ListaPedidos.Builder lista = ListaPedidos.newBuilder()
                 .setTotal(resultado.getTotalElements())
@@ -115,8 +118,8 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public void resumo(ResumoRequest req, StreamObserver<ResumoResponse> observer) {
-        // Agregacao feita NO BANCO, nao em memoria no gateway.
         ResumoResponse.Builder resp = ResumoResponse.newBuilder()
                 .setTotalPedidos(repositorio.count())
                 .setTotalFreteCentavos(repositorio.somaFrete());
@@ -128,6 +131,7 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
     }
 
     @Override
+    @Transactional
     public void atualizarStatus(AtualizarStatusRequest req, StreamObserver<PedidoResponse> observer) {
         UUID id;
         try {
@@ -156,14 +160,14 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
 
         pedido.mudarStatus(novo);
         Pedido salvo = repositorio.save(pedido);
-        log.info(String.format("Status alterado: id=%s, %s -> %s", salvo.getId(), anterior, novo));
+        log.info(String.format("Status alterado: rastreio=%s, %s -> %s", salvo.getCodigoRastreio(), anterior, novo));
 
         observer.onNext(paraResposta(salvo));
         observer.onCompleted();
     }
 
     private static PedidoResponse paraResposta(Pedido p) {
-        return PedidoResponse.newBuilder()
+        PedidoResponse.Builder b = PedidoResponse.newBuilder()
                 .setId(p.getId().toString())
                 .setItem(p.getItem())
                 .setQuantidade(p.getQuantidade())
@@ -174,6 +178,11 @@ public class PedidoGrpcService extends PedidosGrpc.PedidosImplBase {
                 .setStatus(p.getStatus())
                 .setCriadoEm(p.getCriadoEm().toString())
                 .setPrazoDiasUteis(p.getPrazoDiasUteis())
-                .build();
+                .setCodigoRastreio(p.getCodigoRastreio())
+                .setDestinatario(p.getDestinatario())
+                .setPrevisaoEntrega(p.getPrevisaoEntrega().toString());
+        p.getEventos().forEach(e -> b.addEventos(
+                Evento.newBuilder().setStatus(e.getStatus()).setEm(e.getEm().toString()).build()));
+        return b.build();
     }
 }

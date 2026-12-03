@@ -16,7 +16,6 @@ service Pedidos {
   rpc AtualizarStatus (AtualizarStatusRequest) returns (PedidoResponse);
 }
 
-// Dados do pacote; o pedidos-service usa isso para cotar o frete via frete-service.
 message CriarPedidoRequest {
   string item                     = 1;
   int32  quantidade               = 2;
@@ -28,17 +27,19 @@ message CriarPedidoRequest {
   int32  largura_cm               = 8;
   int32  altura_cm                = 9;
   int64  valor_declarado_centavos = 10;
+  string destinatario             = 11;
 }
 
 message ListarPedidosRequest {
   string status = 1;  // vazio = todos
   int32  page   = 2;
   int32  size   = 3;
+  string q      = 4;  // busca por item/rastreio (vazio = sem filtro)
 }
 
 message ListaPedidos {
   repeated PedidoResponse pedidos = 1;
-  int64 total = 2;  // total de elementos no banco (para paginacao)
+  int64 total = 2;
   int32 page  = 3;
   int32 size  = 4;
 }
@@ -48,12 +49,18 @@ message ResumoRequest {}
 message ResumoResponse {
   int64 total_pedidos        = 1;
   int64 total_frete_centavos = 2;
-  map<string, int64> por_status = 3;  // contagem por status, agregada no banco
+  map<string, int64> por_status = 3;
 }
 
 message AtualizarStatusRequest {
   string id          = 1;
   string novo_status = 2;
+}
+
+// Um evento do historico de rastreamento.
+message Evento {
+  string status = 1;
+  string em     = 2;  // instante ISO-8601
 }
 
 message PedidoResponse {
@@ -67,4 +74,8 @@ message PedidoResponse {
   string status               = 8;
   string criado_em            = 9;   // instante ISO-8601
   int32  prazo_dias_uteis     = 10;
+  string codigo_rastreio      = 11;
+  string destinatario         = 12;
+  string previsao_entrega     = 13;  // data ISO-8601
+  repeated Evento eventos     = 14;
 }

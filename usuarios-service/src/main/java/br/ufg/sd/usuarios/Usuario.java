@@ -33,6 +33,12 @@ public class Usuario {
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
+    @Column(name = "reset_token")
+    private String resetToken;
+
+    @Column(name = "reset_expira_em")
+    private Instant resetExpiraEm;
+
     protected Usuario() {
     }
 
@@ -42,6 +48,25 @@ public class Usuario {
         this.nome = nome;
         this.role = role;
         this.criadoEm = Instant.now();
+    }
+
+    public void trocarSenha(String novoHash) {
+        this.senhaHash = novoHash;
+    }
+
+    public void prepararReset(String token, Instant expiraEm) {
+        this.resetToken = token;
+        this.resetExpiraEm = expiraEm;
+    }
+
+    public void consumirReset(String novoHash) {
+        this.senhaHash = novoHash;
+        this.resetToken = null;
+        this.resetExpiraEm = null;
+    }
+
+    public Instant getResetExpiraEm() {
+        return resetExpiraEm;
     }
 
     public UUID getId() {

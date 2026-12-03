@@ -26,7 +26,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     public static final String ATTR_ROLE = "usuarioRole";
 
     // Rotas publicas (nao exigem token).
-    private static final Set<String> PUBLICAS = Set.of("/health", "/api/v1/auth/login", "/api/v1/auth/register");
+    private static final Set<String> PUBLICAS = Set.of(
+            "/health",
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/esqueci-senha",
+            "/api/v1/auth/redefinir-senha");
 
     private final JwtService jwtService;
 

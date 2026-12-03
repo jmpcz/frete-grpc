@@ -41,7 +41,7 @@ class PedidoPersistenciaTest {
 
     private Pedido novoPedido(long freteCentavos) {
         return repositorio.save(new Pedido(
-                "notebook", 2, "74000000", "01000000", "EXPRESSO", freteCentavos, 4));
+                "notebook", 2, "Maria", "74000000", "01000000", "EXPRESSO", freteCentavos, 4));
     }
 
     @Test

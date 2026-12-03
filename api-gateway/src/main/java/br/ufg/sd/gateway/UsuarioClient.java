@@ -1,7 +1,10 @@
 package br.ufg.sd.gateway;
 
 import br.ufg.sd.usuarios.v1.AutenticarRequest;
+import br.ufg.sd.usuarios.v1.RedefinirSenhaRequest;
 import br.ufg.sd.usuarios.v1.RegistrarRequest;
+import br.ufg.sd.usuarios.v1.SolicitarResetRequest;
+import br.ufg.sd.usuarios.v1.TrocarSenhaRequest;
 import br.ufg.sd.usuarios.v1.UsuarioResponse;
 import br.ufg.sd.usuarios.v1.UsuariosGrpc;
 import org.springframework.stereotype.Component;
@@ -32,6 +35,24 @@ public class UsuarioClient {
                         .setEmail(email).setSenha(senha).setNome(nome)
                         .setRole(role == null ? "" : role).build());
         return Usuario.de(u);
+    }
+
+    public void trocarSenha(String email, String senhaAtual, String novaSenha) {
+        stub.withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
+                .trocarSenha(TrocarSenhaRequest.newBuilder()
+                        .setEmail(email).setSenhaAtual(senhaAtual).setNovaSenha(novaSenha).build());
+    }
+
+    public String solicitarReset(String email) {
+        return stub.withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
+                .solicitarReset(SolicitarResetRequest.newBuilder().setEmail(email).build())
+                .getToken();
+    }
+
+    public void redefinirSenha(String token, String novaSenha) {
+        stub.withDeadlineAfter(DEADLINE_MS, TimeUnit.MILLISECONDS)
+                .redefinirSenha(RedefinirSenhaRequest.newBuilder()
+                        .setToken(token).setNovaSenha(novaSenha).build());
     }
 
     public record Usuario(String id, String email, String nome, String role) {

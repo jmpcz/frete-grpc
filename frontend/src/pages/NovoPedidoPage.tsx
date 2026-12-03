@@ -20,6 +20,7 @@ import { mensagemDeErro } from "@/lib/erros"
 const campos = {
   item: "Notebook",
   quantidade: "1",
+  destinatario: "Maria Silva",
   cepOrigem: "74000000",
   cepDestino: "01000000",
   modalidade: "EXPRESSO",
@@ -71,6 +72,7 @@ export function NovoPedidoPage({ onCriado }: { onCriado: () => void }) {
         ...dadosPacote(),
         item: form.item,
         quantidade: Number(form.quantidade),
+        destinatario: form.destinatario,
       })
       toast.success("Pedido criado!", {
         description: `${p.item ?? form.item} · ${brl(p.valorFreteCentavos)} · prazo ${p.prazoDiasUteis} dia(s)`,
@@ -95,6 +97,10 @@ export function NovoPedidoPage({ onCriado }: { onCriado: () => void }) {
             <div className="col-span-2 space-y-1.5">
               <Label>Item</Label>
               <Input value={form.item} onChange={set("item")} />
+            </div>
+            <div className="col-span-2 space-y-1.5">
+              <Label>Destinatário</Label>
+              <Input value={form.destinatario} onChange={set("destinatario")} />
             </div>
             <div className="space-y-1.5">
               <Label>Quantidade</Label>
