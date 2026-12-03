@@ -1,0 +1,10 @@
+# Mantem o contexto de build enxuto e evita levar node_modules/target do host para a imagem.
+**/node_modules
+**/target
+**/dist
+.git
+*.jar
+**/.env
+frontend-legacy
+docs
+*.md
