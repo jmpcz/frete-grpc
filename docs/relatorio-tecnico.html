@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>FreteJá — Relatório Técnico</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 16mm 17mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1d2430; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4mm; color: #12355b; }
+  h2 { font-size: 13.5pt; color: #12355b; border-bottom: 1.5px solid #c9d6e6; padding-bottom: 1.5mm; margin: 0 0 3mm; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; color: #23476f; }
+  p { margin: 0 0 2.5mm; text-align: justify; }
+  ul { margin: 0 0 2.5mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #eef2f7; padding: 0 1mm; border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; font-size: 9.5pt; }
+  th, td { border: 1px solid #c9d6e6; padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: #e8eff7; color: #12355b; }
+  section { break-before: page; }
+  section.primeira { break-before: auto; }
+  .capa { padding: 6mm 0 8mm; margin-bottom: 8mm; border-bottom: 3px solid #12355b; }
+  .capa .disc { font-size: 12pt; letter-spacing: .5px; color: #4a5b70; text-transform: uppercase; }
+  .capa .sub { font-size: 13pt; color: #33475f; margin-bottom: 5mm; }
+  .capa dl { font-size: 11pt; } .capa dt { font-weight: bold; margin-top: 4mm; color: #12355b; } .capa dd { margin: 1mm 0 0; }
+  .nota { font-size: 9pt; color: #4a5b70; }
+  svg text { font-family: "Helvetica Neue", Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<div class="capa">
+  <div class="disc">Sistemas Distribuídos — UFG</div>
+  <h1>FreteJá: cotação e envio de encomendas com microsserviços gRPC em serviços gerenciados do GCP</h1>
+  <div class="sub">Relatório técnico</div>
+  <dl>
+    <dt>Integrantes</dt>
+    <dd>João Marcelo Picazo · Yuri Salatiel · João Vitor Lemos Bonfim</dd>
+    <dt>Repositório</dt>
+    <dd><code>https://github.com/jmpcz/frete-grpc</code></dd>
+  </dl>
+</div>
+
+<section class="primeira">
+<h2>1. Contextualização e motivação</h2>
+<p>O FreteJá resolve um problema comum do comércio eletrônico e da logística: dado um pacote (peso, dimensões e valor declarado), uma origem, um destino e uma modalidade de entrega, informar ao cliente quanto custa e em quanto tempo chega a encomenda, e depois registrar e acompanhar o envio até a entrega. O sistema calcula a cotação (considerando peso real e peso cubado), cria o pedido com código de rastreio, mantém o histórico de status (<code>CRIADO → ENVIADO → ENTREGUE</code> ou <code>CANCELADO</code>) e controla o acesso de usuários com perfis ADMIN e USER.</p>
+<p>A divisão em microsserviços segue as fronteiras do negócio. O cálculo de frete é regra pura, sem estado, e precisa escalar sozinho em picos de cotação; pedidos e usuários têm dados próprios e ciclos de mudança diferentes. Cada serviço com estado é dono do seu banco (<em>database-per-service</em>), e a comunicação entre eles é feita por gRPC com contratos versionados em Protocol Buffers. Isso permite publicar, escalar e falhar cada parte de forma independente, e é justamente essa independência que torna necessária a estratégia de resiliência descrita na seção 4: quando o pedidos-service depende do frete-service pela rede, a queda de um não pode derrubar o outro.</p>
+<h3>Fluxo principal</h3>
+<p>O navegador fala apenas com o API Gateway, por REST/JSON sobre HTTPS com autenticação JWT. O gateway valida a requisição, traduz o JSON para Protobuf e chama o microsserviço correspondente por gRPC. Ao criar um pedido, o <strong>pedidos-service chama o frete-service por gRPC</strong> para cotar o envio e só então grava o pedido no PostgreSQL. O identificador <code>X-Request-Id</code> é propagado em todas as chamadas, o que permite seguir uma requisição pelos logs de todos os serviços.</p>
+</section>
+
+<section>
+<h2>2. Arquitetura no Google Cloud Platform</h2>
+<p>Todo o sistema roda em serviços gerenciados, sem máquinas virtuais: a VM usada na primeira entrega foi desligada.</p>
+<svg viewBox="0 0 700 560" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5470"/></marker>
+  </defs>
+  <rect x="10" y="10" width="110" height="46" rx="8" fill="#fff" stroke="#3d5470"/>
+  <text x="65" y="31" text-anchor="middle" font-size="12" font-weight="bold">Usuário</text>
+  <text x="65" y="47" text-anchor="middle" font-size="10">navegador</text>
+
+  <rect x="150" y="70" width="540" height="480" rx="12" fill="#f3f7fc" stroke="#7d9cc0" stroke-dasharray="5 4"/>
+  <text x="165" y="92" font-size="12" font-weight="bold" fill="#12355b">Google Cloud — projeto sd-2026-jm · us-central1</text>
+
+  <rect x="175" y="110" width="200" height="56" rx="8" fill="#e6f0fb" stroke="#2f6db3"/>
+  <text x="275" y="133" text-anchor="middle" font-size="12" font-weight="bold">Frontend (React + nginx)</text>
+  <text x="275" y="150" text-anchor="middle" font-size="10">Cloud Run · HTTPS gerenciado</text>
+
+  <rect x="175" y="205" width="200" height="56" rx="8" fill="#e6f0fb" stroke="#2f6db3"/>
+  <text x="275" y="228" text-anchor="middle" font-size="12" font-weight="bold">API Gateway (Spring Boot)</text>
+  <text x="275" y="245" text-anchor="middle" font-size="10">Cloud Run · REST + JWT</text>
+
+  <rect x="175" y="320" width="140" height="58" rx="8" fill="#e9f6ee" stroke="#2e8b57"/>
+  <text x="245" y="343" text-anchor="middle" font-size="11.5" font-weight="bold">usuarios-service</text>
+  <text x="245" y="360" text-anchor="middle" font-size="10">Cloud Run · gRPC</text>
+
+  <rect x="335" y="320" width="140" height="58" rx="8" fill="#e9f6ee" stroke="#2e8b57"/>
+  <text x="405" y="343" text-anchor="middle" font-size="11.5" font-weight="bold">pedidos-service</text>
+  <text x="405" y="360" text-anchor="middle" font-size="10">Cloud Run · gRPC</text>
+
+  <rect x="525" y="320" width="140" height="58" rx="8" fill="#e9f6ee" stroke="#2e8b57"/>
+  <text x="595" y="343" text-anchor="middle" font-size="11.5" font-weight="bold">frete-service</text>
+  <text x="595" y="360" text-anchor="middle" font-size="10">Cloud Run · gRPC</text>
+
+  <rect x="175" y="440" width="300" height="80" rx="8" fill="#fdf1e3" stroke="#c77a1e"/>
+  <text x="325" y="462" text-anchor="middle" font-size="12" font-weight="bold">Cloud SQL — PostgreSQL 16</text>
+  <text x="325" y="479" text-anchor="middle" font-size="10">instância sd-postgres-jm</text>
+  <rect x="190" y="487" width="125" height="24" rx="5" fill="#fff" stroke="#c77a1e"/><text x="252" y="503" text-anchor="middle" font-size="10">db_usuarios</text>
+  <rect x="335" y="487" width="125" height="24" rx="5" fill="#fff" stroke="#c77a1e"/><text x="397" y="503" text-anchor="middle" font-size="10">db_pedidos</text>
+
+  <rect x="525" y="110" width="150" height="56" rx="8" fill="#f1ecfa" stroke="#6b4fb3"/>
+  <text x="600" y="133" text-anchor="middle" font-size="11.5" font-weight="bold">Artifact Registry</text>
+  <text x="600" y="150" text-anchor="middle" font-size="10">imagens Docker (5)</text>
+
+  <rect x="525" y="205" width="150" height="56" rx="8" fill="#f1ecfa" stroke="#6b4fb3"/>
+  <text x="600" y="228" text-anchor="middle" font-size="11.5" font-weight="bold">Secret Manager</text>
+  <text x="600" y="245" text-anchor="middle" font-size="8.5">JWT_SEGREDO · DB_PASSWORD</text>
+
+  <rect x="525" y="440" width="150" height="56" rx="8" fill="#f1ecfa" stroke="#6b4fb3"/>
+  <text x="600" y="463" text-anchor="middle" font-size="11.5" font-weight="bold">Cloud Logging</text>
+  <text x="600" y="480" text-anchor="middle" font-size="10">logs + X-Request-Id</text>
+
+  <g stroke="#3d5470" stroke-width="1.6" fill="none" marker-end="url(#s)">
+    <path d="M120,33 L230,33 L230,108"/>
+    <path d="M120,45 L160,45 L160,233 L173,233"/>
+    <path d="M245,263 L245,318"/>
+    <path d="M300,263 L300,290 L405,290 L405,318"/>
+    <path d="M350,263 L350,280 L595,280 L595,318"/>
+    <path d="M477,349 L523,349"/>
+    <path d="M245,380 L245,438"/>
+    <path d="M405,380 L405,438"/>
+  </g>
+  <g stroke="#6b4fb3" stroke-width="1.2" fill="none" stroke-dasharray="4 3" marker-end="url(#s)">
+    <path d="M523,233 L377,233"/>
+    <path d="M523,138 L377,138"/>
+  </g>
+  <text x="128" y="26" font-size="9.5" fill="#3d5470">HTTPS</text>
+  <text x="128" y="72" font-size="9.5" fill="#3d5470" transform="rotate(90 128 72)">REST/JSON + JWT</text>
+  <text x="438" y="273" font-size="9.5" fill="#3d5470">gRPC sobre TLS :443 (HTTP/2)</text>
+  <text x="478" y="342" font-size="9" fill="#2e8b57">cotar</text>
+  <text x="252" y="425" font-size="9.5" fill="#c77a1e">Socket Factory</text>
+  <text x="412" y="425" font-size="9.5" fill="#c77a1e">Socket Factory</text>
+  <text x="430" y="226" font-size="9" fill="#6b4fb3">segredos</text>
+  <text x="430" y="131" font-size="9" fill="#6b4fb3">imagens</text>
+</svg>
+<p class="nota">Setas sólidas: tráfego da aplicação. Tracejadas: dependências de plataforma (imagens publicadas no Artifact Registry e segredos injetados como variáveis de ambiente pelo Cloud Run). Todos os serviços enviam logs ao Cloud Logging.</p>
+<ul>
+  <li><strong>Cloud Run</strong> hospeda os cinco componentes com HTTPS gerenciado e escala automática; os três microsserviços gRPC usam HTTP/2 de ponta a ponta (<code>--use-http2</code>).</li>
+  <li><strong>Cloud SQL (PostgreSQL 16)</strong> guarda os dois bancos; a conexão usa o Cloud SQL Socket Factory, sem IP público nem senha no código. O Flyway cria e versiona as tabelas no boot.</li>
+  <li><strong>Secret Manager</strong> guarda o segredo do JWT e a senha do banco; <strong>Artifact Registry</strong> guarda as imagens.</li>
+</ul>
+</section>
+
+<section>
+<h2>3. Tecnologias e frameworks</h2>
+<table>
+  <tr><th style="width:24%">Camada</th><th>Tecnologias</th></tr>
+  <tr><td>Frontend</td><td>React, Vite, TypeScript, Tailwind CSS, shadcn/ui; servido por nginx em container</td></tr>
+  <tr><td>API Gateway</td><td>Spring Boot (Spring Web, Validation, Actuator), JWT com jjwt, springdoc-openapi, tradução JSON ↔ Protobuf</td></tr>
+  <tr><td>Microsserviços</td><td>Java 17, gRPC + Protocol Buffers (contratos em <code>frete-contract</code>), gRPC Health e Reflection</td></tr>
+  <tr><td>Persistência</td><td>Spring Data JPA, Flyway (migrations), BCrypt para senhas, PostgreSQL 16 no Cloud SQL; H2 nos perfis local/teste</td></tr>
+  <tr><td>Resiliência</td><td>Resilience4j (Retry e CircuitBreaker) + deadlines gRPC</td></tr>
+  <tr><td>Infraestrutura</td><td>Docker, Artifact Registry, Cloud Run, Cloud SQL, Secret Manager, Cloud Logging, gcloud CLI (scripts em <code>infra/</code>)</td></tr>
+  <tr><td>Qualidade</td><td>Maven multi-módulo, JUnit 5, Testcontainers, GitHub Actions (CI)</td></tr>
+</table>
+<h3>Decisões técnicas</h3>
+<ul>
+  <li><strong>gRPC entre serviços, REST na borda.</strong> Contratos tipados e binários entre os microsserviços; o navegador continua com JSON, mais simples de consumir.</li>
+  <li><strong>Gateway como única porta de entrada.</strong> Autenticação, validação, CORS e limite de tentativas de login ficam num só lugar.</li>
+  <li><strong>Configuração por ambiente.</strong> Tudo via <code>${ENV:default}</code>: o mesmo artefato roda local (H2) e na nuvem (Cloud SQL, TLS).</li>
+</ul>
+</section>
+
+<section>
+<h2>4. Estratégia de resiliência</h2>
+<p>Num sistema distribuído a rede falha e serviços caem. As chamadas gRPC usam três mecanismos combinados, implementados com Resilience4j:</p>
+<ul>
+  <li><strong>Timeout</strong>: cada chamada tem deadline (<code>withDeadlineAfter</code>), para que uma dependência lenta não prenda threads indefinidamente.</li>
+  <li><strong>Retry</strong>: até 3 tentativas com 200 ms de espera, <em>apenas</em> para falhas transitórias (<code>UNAVAILABLE</code>, <code>DEADLINE_EXCEEDED</code>). Erros de validação (<code>INVALID_ARGUMENT</code>) não são repetidos. Na criação de pedidos, o gateway só repete em <code>UNAVAILABLE</code>, pois após um timeout o pedido pode já ter sido gravado e repetir geraria duplicidade.</li>
+  <li><strong>Circuit breaker</strong>: janela das últimas 10 chamadas; abre com 50% ou mais de falhas e fica aberto por 10 s. Aberto, rejeita na hora sem chamar o serviço doente; depois passa a meio-aberto e testa a recuperação. O retry envolve o circuit breaker, de modo que cada tentativa conta na janela.</li>
+</ul>
+<table>
+  <tr><th>Chamada</th><th>Timeout</th><th>Comportamento com o serviço fora</th></tr>
+  <tr><td>pedidos → frete (criar pedido)</td><td>1,5 s por tentativa</td><td><strong>Fallback</strong>: o pedido é gravado com cotação estimada (R$ 20 + R$ 5/kg, 10 dias úteis, tabela <code>ESTIMADA-CONTINGENCIA</code>)</td></tr>
+  <tr><td>gateway → frete (cotação)</td><td>2 s</td><td>HTTP 503 em <code>application/problem+json</code></td></tr>
+  <tr><td>gateway → pedidos</td><td>6 s</td><td>HTTP 503 em <code>application/problem+json</code></td></tr>
+</table>
+<p>O gateway mantém um circuito separado por serviço: a queda do frete não bloqueia listagem nem criação de pedidos.</p>
+<h3>Cenário de demonstração</h3>
+<p>Com os quatro serviços no ar, cria-se um pedido normalmente (frete calculado, ex.: R$ 179,40 em 4 dias). Em seguida o frete-service é derrubado — localmente encerrando o processo; no Cloud Run apontando <code>FRETE_ALVO</code> do pedidos-service para um host inválido. Os logs mostram, em sequência: (1) <code>[RETRY frete] tentativa 1/2 falhou (UNAVAILABLE)</code>; (2) <code>[CIRCUIT BREAKER frete] CLOSED to OPEN</code>; (3) <code>[FALLBACK] ... usando cotacao estimada</code>. A API segue respondendo 201 (frete estimado de R$ 35,00), e com o circuito aberto a resposta cai de ~430 ms para ~12 ms porque o frete nem é chamado. A cotação direta passa a responder 503 controlado. Ao religar o frete, após 10 s o circuito vai a meio-aberto e os pedidos voltam a usar a cotação real.</p>
+<p>A validação automatizada (<code>PedidoResilienciaTest</code>) usa um frete-service falso que sempre responde <code>UNAVAILABLE</code> e confirma que ele é chamado exatamente 3 vezes, que o pedido é gravado com a cotação estimada, que <code>INVALID_ARGUMENT</code> não é repetido e que, com o circuito aberto, o frete não é chamado.</p>
+</section>
+
+<section>
+<h2>5. Links públicos (HTTPS)</h2>
+<table>
+  <tr><th style="width:24%">Serviço</th><th style="width:22%">Protocolo</th><th>URL no Cloud Run</th></tr>
+  <tr><td>Frontend</td><td>HTTPS (SPA)</td><td><code>URL_FRONTEND</code></td></tr>
+  <tr><td>API Gateway</td><td>REST/JSON</td><td><code>URL_GATEWAY</code></td></tr>
+  <tr><td>frete-service</td><td>gRPC (HTTP/2)</td><td><code>URL_FRETE</code></td></tr>
+  <tr><td>pedidos-service</td><td>gRPC (HTTP/2)</td><td><code>URL_PEDIDOS</code></td></tr>
+  <tr><td>usuarios-service</td><td>gRPC (HTTP/2)</td><td><code>URL_USUARIOS</code></td></tr>
+</table>
+<p class="nota">URLs obtidas com <code>gcloud run services list --region=us-central1</code>. Os serviços gRPC não respondem a navegador; são acessados pelo gateway e por clientes gRPC no endereço <code>host:443</code>.</p>
+<h3>Como verificar</h3>
+<p>O script <code>infra/smoke-cloud.sh</code> valida o fluxo ponta a ponta na nuvem: health do gateway, login, criação de pedido (gateway → pedidos → frete → Cloud SQL), listagem e rejeição sem token (401).</p>
+</section>
+
+</body>
+</html>
