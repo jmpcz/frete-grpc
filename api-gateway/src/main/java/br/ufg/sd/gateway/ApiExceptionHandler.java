@@ -1,5 +1,6 @@
 package br.ufg.sd.gateway;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,12 @@ public class ApiExceptionHandler {
         };
         String descricao = e.getStatus().getDescription();
         return resposta(http, problema(http, descricao != null ? descricao : "Falha ao processar a requisicao"));
+    }
+
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<Map<String, Object>> circuitoAberto(CallNotPermittedException e) {
+        return resposta(HttpStatus.SERVICE_UNAVAILABLE, problema(HttpStatus.SERVICE_UNAVAILABLE,
+                "Servico temporariamente indisponivel (circuito aberto). Tente novamente em instantes."));
     }
 
     private static Map<String, Object> problema(HttpStatus status, String detalhe) {
