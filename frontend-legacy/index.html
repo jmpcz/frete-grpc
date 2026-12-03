@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FreteJá — cotação e envio</title>
+  <style>
+    :root {
+      --brand: #3d5afe; --brand-dark: #2f49d0; --accent: #ff9f1c;
+      --bg: #f4f6fb; --surface: #ffffff; --text: #1a1d29; --muted: #6b7280;
+      --border: #e5e8f0; --ok: #1e9e5a; --warn: #e8830c; --danger: #d64545;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, Arial, sans-serif;
+           background: var(--bg); color: var(--text); }
+    button { font: inherit; cursor: pointer; border: none; border-radius: 8px; }
+    input, select { font: inherit; width: 100%; padding: 10px 12px; color: var(--text);
+                    border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    input:focus, select:focus { outline: 2px solid var(--brand); border-color: var(--brand); }
+    a { color: var(--brand); }
+
+    /* ---------- App bar ---------- */
+    .appbar { background: var(--surface); border-bottom: 1px solid var(--border);
+              position: sticky; top: 0; z-index: 10; }
+    .appbar-in { max-width: 1120px; margin: 0 auto; padding: 12px 20px;
+                 display: flex; align-items: center; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
+    .brand .logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+                   background: linear-gradient(135deg, var(--brand), #6b7bff); font-size: 19px; }
+    .brand small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); letter-spacing: .3px; }
+    .spacer { flex: 1; }
+    .chip { display: inline-flex; align-items: center; gap: 7px; background: #eef1fb;
+            color: var(--brand-dark); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+    .icon-btn { background: #eef1fb; color: var(--brand-dark); width: 38px; height: 38px;
+                border-radius: 9px; display: grid; place-items: center; font-size: 17px; }
+    .icon-btn:hover { background: #e2e7fb; }
+    .btn-ghost { background: transparent; color: var(--muted); padding: 8px 12px; font-weight: 600; }
+    .btn-ghost:hover { color: var(--danger); }
+
+    .settings { background: #f0f3fd; border-bottom: 1px solid var(--border); }
+    .settings-in { max-width: 1120px; margin: 0 auto; padding: 10px 20px;
+                   display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+    .settings-in input { max-width: 320px; }
+
+    /* ---------- Layout ---------- */
+    main { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
+    .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+            padding: 22px; box-shadow: 0 1px 3px rgba(20,30,60,.05); margin-bottom: 22px; }
+    .card h2 { font-size: 16px; margin: 0 0 4px; }
+    .card .sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+    .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+                     color: var(--muted); font-weight: 700; margin: 16px 0 8px; }
+    label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; font-weight: 600; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+    .btn-primary { background: var(--brand); color: #fff; padding: 12px 18px; font-weight: 700; width: 100%; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-accent { background: var(--accent); color: #3a2400; padding: 12px 18px; font-weight: 700; width: 100%; }
+    .btn-accent:hover { filter: brightness(.96); }
+    .btn-primary:disabled, .btn-accent:disabled { opacity: .6; cursor: progress; }
+
+    /* ---------- Quote panel ---------- */
+    .quote { margin-top: 18px; border: 1px dashed var(--brand); border-radius: 12px;
+             padding: 16px; background: #f7f9ff; display: none; }
+    .quote.show { display: block; }
+    .quote .total { font-size: 28px; font-weight: 800; color: var(--brand-dark); }
+    .quote .total small { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .quote .meta { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+    .quote table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
+    .quote td { padding: 6px 0; border-bottom: 1px solid #e7ebf6; }
+    .quote td.v { text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* ---------- Orders list ---------- */
+    .order { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+    .order-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .order .item { font-weight: 700; font-size: 15px; }
+    .order .frete { font-weight: 800; color: var(--brand-dark); font-variant-numeric: tabular-nums; }
+    .order .line { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .order .foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .badge { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: .3px; }
+    .b-CRIADO    { background: #e8ecff; color: #2f49d0; }
+    .b-ENVIADO   { background: #fff1dc; color: #b4690e; }
+    .b-ENTREGUE  { background: #e4f6ec; color: #137a43; }
+    .b-CANCELADO { background: #eceef2; color: #6b7280; }
+    .act { background: #eef1fb; color: var(--brand-dark); padding: 6px 11px; font-size: 12.5px; font-weight: 600; }
+    .act:hover { background: #e2e7fb; }
+    .act.danger { background: #fdeaea; color: var(--danger); }
+    .act.danger:hover { background: #fbdada; }
+    .mod-chip { font-size: 11.5px; color: var(--muted); border: 1px solid var(--border);
+                padding: 3px 9px; border-radius: 999px; }
+    .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+    .list-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+
+    /* ---------- Login ---------- */
+    .login-wrap { min-height: calc(100vh - 60px); display: grid; place-items: center; padding: 20px; }
+    .login { width: 100%; max-width: 380px; }
+    .login .brand { justify-content: center; font-size: 24px; margin-bottom: 4px; }
+    .login .brand .logo { width: 44px; height: 44px; font-size: 24px; }
+    .login .welcome { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 22px; }
+
+    /* ---------- Toasts ---------- */
+    #toasts { position: fixed; top: 16px; right: 16px; z-index: 50; display: flex; flex-direction: column; gap: 10px; }
+    .toast { background: #fff; border-left: 4px solid var(--brand); border-radius: 8px;
+             padding: 12px 16px; box-shadow: 0 6px 20px rgba(20,30,60,.14); font-size: 14px;
+             max-width: 340px; animation: pop .18s ease; }
+    .toast.ok { border-color: var(--ok); } .toast.err { border-color: var(--danger); }
+    .toast b { display: block; margin-bottom: 2px; }
+    .toast ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+    @keyframes pop { from { transform: translateX(20px); opacity: 0; } }
+
+    /* ---------- KPIs + filtros ---------- */
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+    @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+           padding: 16px 18px; box-shadow: 0 1px 3px rgba(20,30,60,.05); }
+    .kpi .v { font-size: 22px; font-weight: 800; color: var(--brand-dark); }
+    .kpi .l { font-size: 11.5px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .5px; }
+    .filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .fchip { background: #eef1fb; color: var(--muted); padding: 6px 12px; border-radius: 999px;
+             font-size: 12.5px; font-weight: 600; }
+    .fchip.active { background: var(--brand); color: #fff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="toasts"></div>
+
+  <!-- ===== LOGIN ===== -->
+  <div id="telaLogin">
+    <div class="login-wrap">
+      <div class="login card">
+        <div class="brand"><span class="logo">📦</span> FreteJá</div>
+        <div class="welcome">Cotação e envio de encomendas</div>
+        <label for="usuario">Usuário</label>
+        <input id="usuario" value="admin" autocomplete="username">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" value="admin123" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter')entrar()">
+        <div style="height:18px"></div>
+        <button class="btn-primary" id="btnEntrar" onclick="entrar()">Entrar</button>
+        <div style="margin-top:14px;font-size:12px;color:var(--muted);text-align:center">
+          Gateway: <input id="gatewayLogin" value="http://localhost:8080"
+          style="max-width:220px;display:inline-block;padding:5px 8px;font-size:12px">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== APP ===== -->
+  <div id="telaApp" class="hidden">
+    <div class="appbar">
+      <div class="appbar-in">
+        <div class="brand"><span class="logo">📦</span>
+          <div>FreteJá <small>cotação e envio</small></div>
+        </div>
+        <div class="spacer"></div>
+        <button class="icon-btn" title="Configurações" onclick="toggleSettings()">⚙️</button>
+        <span class="chip">👤 <span id="chipUser">admin</span></span>
+        <button class="btn-ghost" onclick="sair()">Sair</button>
+      </div>
+      <div id="settings" class="settings hidden">
+        <div class="settings-in">
+          <span>Endereço do Gateway:</span>
+          <input id="gateway" value="http://localhost:8080" onchange="salvarGateway()">
+          <span>(troque pelo IP da VM na nuvem)</span>
+        </div>
+      </div>
+    </div>
+
+    <main>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid">
+        <!-- Form + cotação -->
+        <div>
+          <div class="card">
+            <h2>Simular envio</h2>
+            <p class="sub">Calcule o frete e confirme o pedido.</p>
+
+            <div class="section-label">Produto</div>
+            <div class="row2">
+              <div><label>Item</label><input id="item" value="Notebook"></div>
+              <div><label>Quantidade</label><input id="quantidade" type="number" value="1" min="1"></div>
+            </div>
+
+            <div class="section-label">Rota e modalidade</div>
+            <div class="row3">
+              <div><label>CEP origem</label><input id="cepOrigem" value="74000000"></div>
+              <div><label>CEP destino</label><input id="cepDestino" value="01000000"></div>
+              <div><label>Modalidade</label>
+                <select id="modalidade">
+                  <option value="ECONOMICO">Econômico</option>
+                  <option value="EXPRESSO" selected>Expresso</option>
+                  <option value="MESMO_DIA">Mesmo dia</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="section-label">Pacote</div>
+            <div class="row3">
+              <div><label>Peso (g)</label><input id="pesoGramas" type="number" value="2200"></div>
+              <div><label>Compr. (cm)</label><input id="comprimentoCm" type="number" value="40"></div>
+              <div><label>Largura (cm)</label><input id="larguraCm" type="number" value="30"></div>
+            </div>
+            <div class="row2" style="margin-top:12px">
+              <div><label>Altura (cm)</label><input id="alturaCm" type="number" value="8"></div>
+              <div><label>Valor declarado (R$, opcional)</label><input id="valorDeclarado" type="number" value="7500"></div>
+            </div>
+
+            <div style="height:18px"></div>
+            <button class="btn-primary" id="btnCalcular" onclick="calcularFrete()">Calcular frete</button>
+
+            <!-- Painel da cotação -->
+            <div id="quote" class="quote">
+              <div class="total"><span id="qTotal">R$ 0,00</span> <small>frete</small></div>
+              <div class="meta" id="qMeta"></div>
+              <table id="qComposicao"></table>
+              <button class="btn-accent" id="btnConfirmar" onclick="confirmarPedido()">Confirmar pedido</button>
+              <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="fecharQuote()">Nova cotação</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de pedidos -->
+        <div>
+          <div class="card">
+            <div class="list-head">
+              <div><h2 style="margin:0">Meus pedidos</h2>
+                <p class="sub" style="margin:2px 0 0">Gravados no banco, mais recentes primeiro.</p></div>
+              <button class="icon-btn" title="Atualizar" onclick="atualizarTudo()">↻</button>
+            </div>
+            <div class="filtros" id="filtros">
+              <button class="fchip active" data-s="" onclick="filtrar(this,'')">Todos</button>
+              <button class="fchip" data-s="CRIADO" onclick="filtrar(this,'CRIADO')">Criados</button>
+              <button class="fchip" data-s="ENVIADO" onclick="filtrar(this,'ENVIADO')">Em trânsito</button>
+              <button class="fchip" data-s="ENTREGUE" onclick="filtrar(this,'ENTREGUE')">Entregues</button>
+              <button class="fchip" data-s="CANCELADO" onclick="filtrar(this,'CANCELADO')">Cancelados</button>
+            </div>
+            <div id="listaPedidos"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let token = localStorage.getItem("token") || null;
+
+    const brl = (centavos) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const dataBr = (iso) => { try { return new Date(iso).toLocaleString("pt-BR"); } catch { return iso; } };
+    const modLabel = { ECONOMICO: "Econômico", EXPRESSO: "Expresso", MESMO_DIA: "Mesmo dia" };
+
+    function base() {
+      const el = $("gateway") || $("gatewayLogin");
+      return (localStorage.getItem("gateway") || el.value).replace(/\/+$/, "");
+    }
+    function salvarGateway() { localStorage.setItem("gateway", $("gateway").value.replace(/\/+$/, "")); }
+    function toggleSettings() { $("settings").classList.toggle("hidden"); }
+
+    function toast(tipo, titulo, html) {
+      const t = document.createElement("div");
+      t.className = "toast " + tipo;
+      t.innerHTML = "<b>" + titulo + "</b>" + (html || "");
+      $("toasts").appendChild(t);
+      setTimeout(() => t.remove(), 5000);
+    }
+    function errosHtml(dados) {
+      if (dados && dados.erros) {
+        return "<ul>" + Object.entries(dados.erros).map(([c, m]) => "<li>" + c + ": " + m + "</li>").join("") + "</ul>";
+      }
+      return dados && dados.mensagem ? "<div style='color:var(--muted);font-size:13px'>" + dados.mensagem + "</div>" : "";
+    }
+
+    async function api(caminho, opcoes = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, opcoes.headers || {});
+      if (token) headers["Authorization"] = "Bearer " + token;
+      const r = await fetch(base() + caminho, Object.assign({}, opcoes, { headers }));
+      if (r.status === 401) { sair(); throw { tratado: true }; }
+      const dados = await r.json().catch(() => ({}));
+      if (!r.ok) throw { status: r.status, dados };
+      return dados;
+    }
+
+    function lerPacote() {
+      const n = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+      const vd = n("valorDeclarado");
+      return {
+        cepOrigem: $("cepOrigem").value, cepDestino: $("cepDestino").value,
+        modalidade: $("modalidade").value,
+        pesoGramas: n("pesoGramas"), comprimentoCm: n("comprimentoCm"),
+        larguraCm: n("larguraCm"), alturaCm: n("alturaCm"),
+        valorDeclaradoCentavos: vd === null ? null : Math.round(vd * 100)
+      };
+    }
+
+    // ---------- login ----------
+    async function entrar() {
+      const btn = $("btnEntrar"); btn.disabled = true;
+      try {
+        const g = ($("gatewayLogin").value || "http://localhost:8080").replace(/\/+$/, "");
+        localStorage.setItem("gateway", g);
+        const r = await fetch(g + "/auth/login", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ usuario: $("usuario").value, senha: $("senha").value })
+        });
+        if (!r.ok) { toast("err", "Falha no login", r.status === 401 ? "Usuário ou senha inválidos." : "HTTP " + r.status); return; }
+        token = (await r.json()).token;
+        localStorage.setItem("token", token);
+        abrirApp();
+      } catch {
+        toast("err", "Sem conexão", "Não foi possível falar com o gateway. Ele está no ar?");
+      } finally { btn.disabled = false; }
+    }
+
+    function abrirApp() {
+      $("telaLogin").classList.add("hidden");
+      $("telaApp").classList.remove("hidden");
+      $("gateway").value = localStorage.getItem("gateway") || "http://localhost:8080";
+      atualizarTudo();
+    }
+    function sair() {
+      token = null; localStorage.removeItem("token");
+      $("telaApp").classList.add("hidden");
+      $("telaLogin").classList.remove("hidden");
+    }
+
+    // ---------- cotação ----------
+    async function calcularFrete() {
+      const btn = $("btnCalcular"); btn.disabled = true; btn.textContent = "Calculando…";
+      try {
+        const c = await api("/cotacoes", { method: "POST", body: JSON.stringify(lerPacote()) });
+        $("qTotal").textContent = brl(c.valorTotalCentavos);
+        const cub = c.pesoCubadoAplicado ? " (cubado)" : "";
+        $("qMeta").textContent = "Prazo " + c.prazoDiasUteis + " dia(s) útil(eis) · peso taxado "
+          + c.pesoTaxadoGramas + " g" + cub + " · tabela " + c.versaoTabela;
+        $("qComposicao").innerHTML = c.composicao.map(x =>
+          "<tr><td>" + x.descricao + "</td><td class='v'>" + brl(x.valorCentavos) + "</td></tr>").join("");
+        $("quote").classList.add("show");
+      } catch (e) {
+        if (!e.tratado) toast("err", "Não foi possível cotar", errosHtml(e.dados));
+      } finally { btn.disabled = false; btn.textContent = "Calcular frete"; }
+    }
+    function fecharQuote() { $("quote").classList.remove("show"); }
+
+    // ---------- confirmar pedido ----------
+    async function confirmarPedido() {
+      const btn = $("btnConfirmar"); btn.disabled = true; btn.textContent = "Confirmando…";
+      try {
+        const q = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+        const corpo = Object.assign(lerPacote(), { item: $("item").value, quantidade: q("quantidade") });
+        const p = await api("/pedidos", { method: "POST", body: JSON.stringify(corpo) });
+        toast("ok", "Pedido criado!", "<div style='font-size:13px;color:var(--muted)'>" + p.id
+          + "<br>Frete " + brl(p.valorFreteCentavos) + " · prazo " + p.prazoDiasUteis + " dia(s)</div>");
+        fecharQuote(); atualizarTudo();
+      } catch (e) {
+        if (!e.tratado) toast("err", "Não foi possível criar o pedido", errosHtml(e.dados));
+      } finally { btn.disabled = false; btn.textContent = "Confirmar pedido"; }
+    }
+
+    // ---------- lista + resumo + ciclo de vida ----------
+    const PROXIMO = { CRIADO: ["ENVIADO", "Marcar enviado"], ENVIADO: ["ENTREGUE", "Marcar entregue"] };
+    let filtroStatus = "";
+
+    function atualizarTudo() { listar(); carregarResumo(); }
+
+    function filtrar(btn, s) {
+      filtroStatus = s;
+      document.querySelectorAll("#filtros .fchip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      listar();
+    }
+
+    async function listar() {
+      try {
+        const q = filtroStatus ? ("?status=" + filtroStatus) : "";
+        const lista = await api("/pedidos" + q);
+        const el = $("listaPedidos");
+        if (!lista.length) {
+          el.innerHTML = "<div class='empty'>" +
+            (filtroStatus ? "Nenhum pedido neste filtro." : "Nenhum pedido ainda. Faça uma cotação ao lado.") + "</div>";
+          return;
+        }
+        el.innerHTML = lista.map(cardPedido).join("");
+      } catch (e) { if (!e.tratado) toast("err", "Erro ao carregar", errosHtml(e.dados)); }
+    }
+
+    const kpi = (v, l) => "<div class='kpi'><div class='v'>" + v + "</div><div class='l'>" + l + "</div></div>";
+    async function carregarResumo() {
+      try {
+        const r = await api("/pedidos/resumo");
+        const s = r.porStatus || {};
+        $("kpis").innerHTML =
+          kpi(r.totalPedidos, "Pedidos") +
+          kpi(brl(r.totalFreteCentavos), "Total em frete") +
+          kpi(s.ENVIADO || 0, "Em trânsito") +
+          kpi(s.ENTREGUE || 0, "Entregues");
+      } catch (e) { /* silencioso */ }
+    }
+
+    function cardPedido(p) {
+      const avancar = PROXIMO[p.status];
+      let acoes = "";
+      if (avancar) {
+        acoes += "<button class='act' onclick=\"mudarStatus('" + p.id + "','" + avancar[0] + "')\">" + avancar[1] + "</button>";
+        acoes += "<button class='act danger' onclick=\"mudarStatus('" + p.id + "','CANCELADO')\">Cancelar</button>";
+      }
+      return "<div class='order'>"
+        + "<div class='order-top'><span class='item'>" + p.item + " <span style='color:var(--muted);font-weight:500'>×" + p.quantidade + "</span></span>"
+        + "<span class='frete'>" + brl(p.valorFreteCentavos) + "</span></div>"
+        + "<div class='line'>" + p.cepOrigem + " → " + p.cepDestino + " · prazo " + p.prazoDiasUteis + " dia(s)</div>"
+        + "<div class='line'>" + dataBr(p.criadoEm) + "</div>"
+        + "<div class='foot'><span class='badge b-" + p.status + "'>" + p.status + "</span>"
+        + "<span class='mod-chip'>" + (modLabel[p.modalidade] || p.modalidade) + "</span>"
+        + "<span class='spacer'></span>" + acoes + "</div>"
+        + "</div>";
+    }
+
+    async function mudarStatus(id, novo) {
+      try {
+        await api("/pedidos/" + id + "/status", { method: "PATCH", body: JSON.stringify({ status: novo }) });
+        toast("ok", "Status atualizado", "<div style='font-size:13px;color:var(--muted)'>Pedido → " + novo + "</div>");
+        atualizarTudo();
+      } catch (e) { if (!e.tratado) toast("err", "Não foi possível atualizar", errosHtml(e.dados)); }
+    }
+
+    if (token) abrirApp();
+  </script>
+</body>
+</html>
