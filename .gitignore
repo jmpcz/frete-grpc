@@ -6,6 +6,10 @@ dependency-reduced-pom.xml
 *.iml
 .vscode/
 .DS_Store
+# variaveis de ambiente locais (manter apenas o .env.example)
+.env
+# dependencias do frontend
+node_modules/
 # NUNCA commitar credenciais do GCP
 *.json
 !**/src/**/*.json
