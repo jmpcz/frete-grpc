@@ -16,8 +16,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
+        // allowedOriginPatterns aceita "*" com seguranca (allowedOrigins("*") + credentials e recusado pelo Spring).
         registry.addMapping("/api/**")
-                .allowedOrigins(origens)
+                .allowedOriginPatterns(origens)
                 .allowedMethods("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(true);
