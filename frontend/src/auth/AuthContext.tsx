@@ -10,6 +10,7 @@ export interface Sessao {
 interface AuthCtx {
   sessao: Sessao | null
   entrar: (email: string, senha: string) => Promise<void>
+  cadastrar: (nome: string, email: string, senha: string) => Promise<void>
   sair: () => void
 }
 
@@ -40,6 +41,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       sessao,
       entrar: async (email, senha) => {
+        const { token } = await api.login(email, senha)
+        const s = decodificar(token)
+        if (!s) throw new ApiError(401, { mensagem: "Token invalido" })
+        setSessao(s)
+      },
+      cadastrar: async (nome, email, senha) => {
+        await api.register(nome, email, senha)
         const { token } = await api.login(email, senha)
         const s = decodificar(token)
         if (!s) throw new ApiError(401, { mensagem: "Token invalido" })

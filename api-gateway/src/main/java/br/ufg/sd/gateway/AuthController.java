@@ -31,7 +31,8 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest req) {
-        UsuarioClient.Usuario u = usuarioClient.registrar(req.email(), req.senha(), req.nome(), req.role());
+        // Cadastro publico cria sempre USER (admins sao criados via seed).
+        UsuarioClient.Usuario u = usuarioClient.registrar(req.email(), req.senha(), req.nome(), "USER");
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "id", u.id(), "email", u.email(), "role", u.role()));
     }

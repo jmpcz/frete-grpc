@@ -11,10 +11,13 @@ import { mensagemDeErro } from "@/lib/erros"
 import { ThemeToggle } from "@/components/ThemeToggle"
 
 export function LoginPage() {
-  const { entrar } = useAuth()
+  const { entrar, cadastrar } = useAuth()
+  const [modo, setModo] = useState<"login" | "registro">("login")
+  const [nome, setNome] = useState("")
   const [email, setEmail] = useState("admin@frete.local")
   const [senha, setSenha] = useState("admin123")
   const [gateway, setGateway] = useState(getGatewayUrl())
+  const [avancado, setAvancado] = useState(false)
   const [carregando, setCarregando] = useState(false)
 
   async function submeter(e: FormEvent) {
@@ -22,9 +25,16 @@ export function LoginPage() {
     setCarregando(true)
     try {
       setGatewayUrl(gateway)
-      await entrar(email, senha)
+      if (modo === "login") {
+        await entrar(email, senha)
+      } else {
+        await cadastrar(nome, email, senha)
+        toast.success("Conta criada!", { description: "Você já está logado." })
+      }
     } catch (err) {
-      toast.error("Falha no login", { description: mensagemDeErro(err) })
+      toast.error(modo === "login" ? "Falha no login" : "Falha no cadastro", {
+        description: mensagemDeErro(err),
+      })
     } finally {
       setCarregando(false)
     }
@@ -41,10 +51,18 @@ export function LoginPage() {
             <PackageIcon className="size-6" />
           </span>
           <CardTitle className="text-2xl">FreteJá</CardTitle>
-          <CardDescription>Cotação e envio de encomendas</CardDescription>
+          <CardDescription>
+            {modo === "login" ? "Entre para gerenciar seus envios" : "Crie sua conta"}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={submeter}>
+            {modo === "registro" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="nome">Nome</Label>
+                <Input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="email">E-mail</Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -58,16 +76,49 @@ export function LoginPage() {
                 onChange={(e) => setSenha(e.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="gw" className="text-xs text-muted-foreground">
-                Gateway
-              </Label>
-              <Input id="gw" value={gateway} onChange={(e) => setGateway(e.target.value)} className="text-xs" />
-            </div>
+
             <Button type="submit" className="w-full" disabled={carregando}>
-              {carregando ? "Entrando…" : "Entrar"}
+              {carregando ? "Aguarde…" : modo === "login" ? "Entrar" : "Criar conta"}
             </Button>
           </form>
+
+          <div className="mt-4 text-center text-sm">
+            {modo === "login" ? (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => setModo("registro")}
+              >
+                Não tem conta? <span className="font-semibold text-primary">Criar conta</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => setModo("login")}
+              >
+                Já tem conta? <span className="font-semibold text-primary">Entrar</span>
+              </button>
+            )}
+          </div>
+
+          <div className="mt-4 border-t pt-3 text-center">
+            <button
+              type="button"
+              className="text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setAvancado((v) => !v)}
+            >
+              {avancado ? "Ocultar avançado" : "Avançado"}
+            </button>
+            {avancado && (
+              <div className="mt-2 space-y-1.5 text-left">
+                <Label htmlFor="gw" className="text-xs text-muted-foreground">
+                  Endereço do servidor (API Gateway)
+                </Label>
+                <Input id="gw" value={gateway} onChange={(e) => setGateway(e.target.value)} className="text-xs" />
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>

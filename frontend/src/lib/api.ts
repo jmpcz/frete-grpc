@@ -111,9 +111,17 @@ export interface DadosPedido extends DadosPacote {
   quantidade: number
 }
 
+export interface UsuarioCriado {
+  id: string
+  email: string
+  role: string
+}
+
 export const api = {
   login: (email: string, senha: string) =>
     request<TokenResponse>("/api/v1/auth/login", { method: "POST", body: { email, senha } }),
+  register: (nome: string, email: string, senha: string) =>
+    request<UsuarioCriado>("/api/v1/auth/register", { method: "POST", body: { nome, email, senha } }),
   cotar: (dados: DadosPacote, token: string) =>
     request<Cotacao>("/api/v1/cotacoes", { method: "POST", body: dados, token }),
   criarPedido: (dados: DadosPedido, token: string) =>

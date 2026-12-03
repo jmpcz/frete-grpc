@@ -26,7 +26,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     public static final String ATTR_ROLE = "usuarioRole";
 
     // Rotas publicas (nao exigem token).
-    private static final Set<String> PUBLICAS = Set.of("/health", "/api/v1/auth/login");
+    private static final Set<String> PUBLICAS = Set.of("/health", "/api/v1/auth/login", "/api/v1/auth/register");
 
     private final JwtService jwtService;
 
@@ -75,14 +75,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** Rotas que exigem role ADMIN: registrar usuario e alterar status de pedido. */
+    /** Rotas que exigem role ADMIN: alterar status de pedido. */
     private static boolean exigeAdmin(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String metodo = request.getMethod();
-        if (HttpMethod.POST.matches(metodo) && uri.equals("/api/v1/auth/register")) {
-            return true;
-        }
-        return HttpMethod.PATCH.matches(metodo) && uri.matches("/api/v1/pedidos/[^/]+/status");
+        return HttpMethod.PATCH.matches(request.getMethod())
+                && request.getRequestURI().matches("/api/v1/pedidos/[^/]+/status");
     }
 
     private static void erro(HttpServletResponse response, HttpStatus status, String detalhe) throws IOException {
