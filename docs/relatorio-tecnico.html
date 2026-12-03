@@ -177,10 +177,10 @@
 <table>
   <tr><th style="width:24%">Serviço</th><th style="width:22%">Protocolo</th><th>URL no Cloud Run</th></tr>
   <tr><td>Frontend</td><td>HTTPS (SPA)</td><td><code>URL_FRONTEND</code></td></tr>
-  <tr><td>API Gateway</td><td>REST/JSON</td><td><code>URL_GATEWAY</code></td></tr>
-  <tr><td>frete-service</td><td>gRPC (HTTP/2)</td><td><code>URL_FRETE</code></td></tr>
-  <tr><td>pedidos-service</td><td>gRPC (HTTP/2)</td><td><code>URL_PEDIDOS</code></td></tr>
-  <tr><td>usuarios-service</td><td>gRPC (HTTP/2)</td><td><code>URL_USUARIOS</code></td></tr>
+  <tr><td>API Gateway</td><td>REST/JSON</td><td><code>https://api-gateway-ze7k26p6lq-uc.a.run.app</code></td></tr>
+  <tr><td>frete-service</td><td>gRPC (HTTP/2)</td><td><code>https://frete-service-ze7k26p6lq-uc.a.run.app</code></td></tr>
+  <tr><td>pedidos-service</td><td>gRPC (HTTP/2)</td><td><code>https://pedidos-service-ze7k26p6lq-uc.a.run.app</code></td></tr>
+  <tr><td>usuarios-service</td><td>gRPC (HTTP/2)</td><td><code>https://usuarios-service-ze7k26p6lq-uc.a.run.app</code></td></tr>
 </table>
 <p class="nota">URLs obtidas com <code>gcloud run services list --region=us-central1</code>. Os serviços gRPC não respondem a navegador; são acessados pelo gateway e por clientes gRPC no endereço <code>host:443</code>.</p>
 <h3>Como verificar</h3>
